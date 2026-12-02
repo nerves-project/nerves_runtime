@@ -78,7 +78,7 @@ defmodule Nerves.Runtime.StartupGuardTest do
 
       # Assume validated
       Mimic.expect(Nerves.Runtime, :firmware_validation_status, fn -> :validated end)
-      Mimic.reject(Nerves.Runtime, :validate_firmware, 0)
+      Mimic.reject(Nerves.Runtime, :validate_firmware, 1)
 
       _ =
         capture_log(fn ->
@@ -97,7 +97,7 @@ defmodule Nerves.Runtime.StartupGuardTest do
     # Fail with unknown status quite a few times
     Mimic.expect(Nerves.Runtime, :firmware_validation_status, 5, fn -> :unknown end)
     Mimic.expect(Nerves.Runtime, :firmware_validation_status, fn -> :validated end)
-    Mimic.reject(Nerves.Runtime, :validate_firmware, 0)
+    Mimic.reject(Nerves.Runtime, :validate_firmware, 1)
 
     _ =
       capture_log(fn ->
@@ -113,7 +113,7 @@ defmodule Nerves.Runtime.StartupGuardTest do
     Mimic.stub(Nerves.Runtime, :get_expected_started_apps, fn -> {:ok, []} end)
 
     Mimic.expect(Nerves.Runtime, :firmware_validation_status, fn -> :unvalidated end)
-    Mimic.expect(Nerves.Runtime, :validate_firmware, fn -> :ok end)
+    Mimic.expect(Nerves.Runtime, :validate_firmware, fn [] -> :ok end)
 
     _ =
       capture_log(fn ->
