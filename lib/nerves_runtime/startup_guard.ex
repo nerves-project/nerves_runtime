@@ -104,6 +104,7 @@ defmodule Nerves.Runtime.StartupGuard do
   def run(opts) do
     # The unit tests modify the retry_delay so they can run in a reasonable amount of time
     retry_delay = Keyword.get(opts, :retry_delay, @retry_delay)
+    fwup_options = Keyword.take(opts, [:fwup_timeout])
 
     # Register with heart to bulletproof against hangs or other weirdness happening
     # in this code.
@@ -140,7 +141,7 @@ defmodule Nerves.Runtime.StartupGuard do
     # Validate or not.
     if status == :unvalidated do
       Logger.info("Firmware not validated. Validating now...")
-      :ok = Nerves.Runtime.validate_firmware()
+      :ok = Nerves.Runtime.validate_firmware(fwup_options)
       Logger.info("Firmware validated successfully")
     else
       Logger.info("Firmware valid and all applications started successfully")
