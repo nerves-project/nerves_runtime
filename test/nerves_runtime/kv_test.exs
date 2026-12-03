@@ -69,7 +69,7 @@ defmodule Nerves.Runtime.KVTest do
   end
 
   test "can get all active values from kv" do
-    active = Map.get(@kv, "nerves_fw_active")
+    active = Map.fetch!(@kv, "nerves_fw_active")
 
     active_values =
       @kv

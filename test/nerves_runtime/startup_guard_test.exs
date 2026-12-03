@@ -7,8 +7,6 @@ defmodule Nerves.Runtime.StartupGuardTest do
   import ExUnit.CaptureLog
   alias Nerves.Runtime.StartupGuard
 
-  require Logger
-
   describe "heart callback tests" do
     test "returns :ok when uptime is less than give up minutes" do
       capture_log(fn ->
