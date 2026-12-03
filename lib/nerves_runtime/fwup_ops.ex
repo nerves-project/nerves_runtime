@@ -34,7 +34,6 @@ defmodule Nerves.Runtime.FwupOps do
 
   @old_revert_fw_path "/usr/share/fwup/revert.fw"
   @ops_fw_path "/usr/share/fwup/ops.fw"
-  @default_fwup_timeout 1000
 
   @typedoc """
   Options for calling fwup
@@ -202,7 +201,7 @@ defmodule Nerves.Runtime.FwupOps do
   end
 
   defp call_run_fwup(task, options) do
-    timeout = options[:fwup_timeout] || @default_fwup_timeout
+    timeout = options[:fwup_timeout] || Application.fetch_env!(:nerves_runtime, :fwup_timeout)
 
     GenServer.call(__MODULE__, {:run_fwup, task, options}, timeout)
   catch
