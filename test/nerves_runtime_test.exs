@@ -22,6 +22,7 @@ defmodule NervesRuntimeTest do
       ops_fw_path: ops_fw_path,
       fwup_path: System.find_executable("fwup"),
       fwup_env: %{},
+      fwup_timeout: 1000,
       devpath: devpath
     ]
 

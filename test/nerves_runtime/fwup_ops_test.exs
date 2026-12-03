@@ -116,19 +116,20 @@ defmodule NervesRuntime.FwupOpsTest do
     end
 
     test "exits when fwup takes longer", context do
+      put_app_env(:fwup_timeout, 5000)
       opts = Keyword.put(context.fwup_options, :fwup_timeout, 100)
       assert {:timeout, _} = catch_exit(FwupOps.validate(opts))
     end
 
     test "succeeds when fwup finishes in time", context do
+      put_app_env(:fwup_timeout, 100)
       opts = Keyword.put(context.fwup_options, :fwup_timeout, 5000)
       assert :ok = FwupOps.validate(opts)
       assert read_output(context) == "validate"
     end
 
     test "uses the application environment", context do
-      Application.put_env(:nerves_runtime, :fwup_timeout, 5000)
-      on_exit(fn -> Application.delete_env(:nerves_runtime, :fwup_timeout) end)
+      put_app_env(:fwup_timeout, 5000)
 
       assert :ok = FwupOps.validate(context.fwup_options)
       assert read_output(context) == "validate"
@@ -146,5 +147,11 @@ defmodule NervesRuntime.FwupOpsTest do
       assert :ok = FwupOps.validate(opts)
       assert read_output(context) == ""
     end
+  end
+
+  defp put_app_env(k, v) do
+    previous = Application.fetch_env!(:nerves_runtime, k)
+    Application.put_env(:nerves_runtime, k, v)
+    on_exit(fn -> Application.put_env(:nerves_runtime, k, previous) end)
   end
 end
