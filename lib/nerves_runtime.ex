@@ -78,6 +78,12 @@ defmodule Nerves.Runtime do
   that tends to mostly work if your Nerves system uses U-Boot variables to
   track slots.
 
+  Since this function is called from places that don't tolerate exceptions well
+  and we need to preserve backward compatibility, it can return `"unknown"` for
+  the slot status if all looks correct, but a timeout occurs. This can propagate
+  and cause functions that expect slots to be named `"a"` or `"b"`, for example
+  to fail.
+
   Normally options are not passed. See `t:Nerves.Runtime.FwupOps.options/0` for
   modifying the behavior of `fwup`.
   """
@@ -88,8 +94,12 @@ defmodule Nerves.Runtime do
       {:ok, status} ->
         status
 
+      {:error, :timeout} ->
+        Logger.error("Firmware slot status failed due a timeout. Increase :fwup_timeout")
+        %{active: "unknown", next: "unknown"}
+
       {:error, reason} ->
-        Logger.info("Using slot detection heuristic due to ops.fw error: #{inspect(reason)}")
+        Logger.warning("Using slot detection heuristic due to ops.fw error: #{inspect(reason)}")
 
         # This should be right for the next slot and right most of the time for
         # the current one.
