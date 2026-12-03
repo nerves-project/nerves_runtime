@@ -104,7 +104,7 @@ defmodule NervesRuntime.FwupOpsTest do
   describe "catastrophic failures" do
     test "application stopped", context do
       Application.stop(:nerves_runtime)
-      assert {:error, "FwupOps server not running"} = FwupOps.status(context.fwup_options)
+      assert {:error, :noproc} = FwupOps.status(context.fwup_options)
       Application.start(:nerves_runtime)
     end
   end
@@ -115,10 +115,11 @@ defmodule NervesRuntime.FwupOpsTest do
       [fwup_options: Keyword.put(context.fwup_options, :fwup_path, slow_fwup)]
     end
 
-    test "exits when fwup takes longer", context do
+    test "returns an error when fwup takes longer", context do
       put_app_env(:fwup_timeout, 5000)
       opts = Keyword.put(context.fwup_options, :fwup_timeout, 100)
-      assert {:timeout, _} = catch_exit(FwupOps.validate(opts))
+
+      assert {:error, :timeout} = FwupOps.validate(opts)
     end
 
     test "succeeds when fwup finishes in time", context do
