@@ -206,6 +206,7 @@ defmodule Nerves.Runtime.FwupOps do
     GenServer.call(__MODULE__, {:run_fwup, task, options}, timeout)
   catch
     :exit, {:noproc, _} -> {:error, :noproc}
+    :exit, {:timeout, _} -> {:error, :timeout}
   end
 
   defp run_fwup(task, opts) do
