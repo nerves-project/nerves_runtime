@@ -5,6 +5,9 @@
 # SPDX-License-Identifier: Apache-2.0
 defmodule NervesRuntime.FwupOpsTest do
   use ExUnit.Case
+  use Mimic
+
+  import ExUnit.CaptureLog
 
   alias Nerves.Runtime.FwupOps
 
@@ -29,7 +32,7 @@ defmodule NervesRuntime.FwupOpsTest do
 
     @tag ops_fw: "ops-fail.fw"
     test "failure", context do
-      assert {:error, "revert error"} = FwupOps.revert(context.fwup_options)
+      assert {:error, :fwup_error} = FwupOps.revert(context.fwup_options)
     end
   end
 
@@ -41,7 +44,13 @@ defmodule NervesRuntime.FwupOpsTest do
 
     @tag ops_fw: "ops-fail.fw"
     test "failure", context do
-      assert {:error, "factory-reset error"} = FwupOps.factory_reset(context.fwup_options)
+      assert {:error, :fwup_error} = FwupOps.factory_reset(context.fwup_options)
+    end
+
+    test "returns reboot errors", context do
+      Mimic.expect(Nerves.Runtime.Heart, :guarded_immediate_reboot, fn -> {:error, :no_heart} end)
+      opts = Keyword.put(context.fwup_options, :reboot, true)
+      assert {:error, :no_heart} = FwupOps.factory_reset(opts)
     end
   end
 
@@ -53,19 +62,20 @@ defmodule NervesRuntime.FwupOpsTest do
 
     @tag ops_fw: "missing_ops.fw"
     test "missing ops.fw", context do
-      assert {:error, "ops.fw not found in Nerves system (default is /usr/share/fwup/ops.fw)"} =
-               FwupOps.validate(context.fwup_options)
+      assert {:error, :ops_fw_not_found} = FwupOps.validate(context.fwup_options)
     end
 
     test "missing fwup", context do
       fwup_options = Keyword.put(context.fwup_options, :fwup_path, "/does/not/exist/fwup")
 
-      assert {:error, "can't find fwup"} = FwupOps.validate(fwup_options)
+      assert {:error, :fwup_not_found} = FwupOps.validate(fwup_options)
     end
 
     @tag ops_fw: "ops-fail.fw"
     test "failure", context do
-      assert {:error, "validate error"} = FwupOps.validate(context.fwup_options)
+      assert capture_log(fn ->
+               assert {:error, :fwup_error} = FwupOps.validate(context.fwup_options)
+             end) =~ "validate error"
     end
   end
 
@@ -77,7 +87,7 @@ defmodule NervesRuntime.FwupOpsTest do
 
     @tag ops_fw: "ops-fail.fw"
     test "failure", context do
-      assert {:error, "prevent-revert error"} = FwupOps.prevent_revert(context.fwup_options)
+      assert {:error, :fwup_error} = FwupOps.prevent_revert(context.fwup_options)
     end
   end
 
@@ -92,20 +102,45 @@ defmodule NervesRuntime.FwupOpsTest do
       assert {:ok, %{active: "a", next: "b"}} = fwup_status(context, "a->b")
       assert {:ok, %{active: "b", next: "a"}} = fwup_status(context, "b->a")
       assert {:ok, %{active: "c", next: "c"}} = fwup_status(context, "c")
-      assert {:error, "Invalid status"} = fwup_status(context, "xyz")
+      assert {:error, :invalid_status} = fwup_status(context, "xyz")
     end
 
     @tag ops_fw: "ops-fail.fw"
     test "failure", context do
-      assert {:error, "status error"} = FwupOps.status(context.fwup_options)
+      assert {:error, :fwup_error} = FwupOps.status(context.fwup_options)
     end
   end
 
   describe "catastrophic failures" do
     test "application stopped", context do
       Application.stop(:nerves_runtime)
-      assert {:error, "FwupOps server not running"} = FwupOps.status(context.fwup_options)
+
+      assert {:error, :noproc} = FwupOps.status(context.fwup_options)
+
       Application.start(:nerves_runtime)
+    end
+
+    test "invalid framing and unreported fwup failures", context do
+      fwup_path = Path.join(Path.dirname(context.fwup_options[:devpath]), "fake-fwup")
+      opts = Keyword.put(context.fwup_options, :fwup_path, fwup_path)
+      on_exit(fn -> File.rm!(fwup_path) end)
+
+      log =
+        capture_log(fn ->
+          for {output, exit_code, expected} <- [
+                {"\\000\\000\\000\\010ER", 1, :invalid_framing},
+                {"\\000\\000\\000\\002XX", 1, :invalid_framing},
+                {"", 1, :fwup_error},
+                {"\\000\\000\\000\\010ER", 0, :invalid_framing}
+              ] do
+            File.write!(fwup_path, "#!/bin/sh\nprintf '#{output}'\nexit #{exit_code}\n")
+            File.chmod!(fwup_path, 0o755)
+            assert {:error, ^expected} = FwupOps.status(opts)
+          end
+        end)
+
+      assert log =~ "invalid output"
+      assert log =~ "without an error message"
     end
   end
 
@@ -139,7 +174,7 @@ defmodule NervesRuntime.FwupOpsTest do
   describe "fwup_extra_opts" do
     @describetag ops_fw: "ops-execute-unsafe.fw"
     test "execute fails without unsafe", context do
-      assert {:error, "execute requires --unsafe"} = FwupOps.validate(context.fwup_options)
+      assert {:error, :fwup_error} = FwupOps.validate(context.fwup_options)
     end
 
     test "execute succeeds with unsafe", context do

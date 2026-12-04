@@ -119,7 +119,7 @@ defmodule Nerves.Runtime do
   get confused if you don't reboot afterwards and do a double revert or
   something else silly.
   """
-  @spec revert(FwupOps.options()) :: :ok | {:error, reason :: any} | no_return()
+  @spec revert(FwupOps.options()) :: :ok | {:error, atom()} | no_return()
   defdelegate revert(opts \\ []), to: FwupOps
 
   @doc """
@@ -164,7 +164,7 @@ defmodule Nerves.Runtime do
   Normally options are not passed. See `t:Nerves.Runtime.FwupOps.options/0` for
   modifying the behavior of `fwup`.
   """
-  @spec validate_firmware(FwupOps.options()) :: :ok | {:error, any()}
+  @spec validate_firmware(FwupOps.options()) :: :ok | {:error, atom()}
   def validate_firmware(opts \\ []) do
     with {:error, reason} <- FwupOps.validate(opts) do
       Logger.error("Using old validation logic due to ops.fw error: #{inspect(reason)}")
