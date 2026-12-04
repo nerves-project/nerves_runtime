@@ -223,7 +223,7 @@ defmodule Nerves.Runtime.KV do
   @doc """
   Write a key-value pair to the firmware metadata
   """
-  @spec put(String.t(), String.t()) :: :ok | {:error, any()}
+  @spec put(String.t(), String.t()) :: :ok | {:error, atom()}
   def put(key, value) when is_binary(key) and is_binary(value) do
     put(%{key => value})
   end
@@ -231,15 +231,15 @@ defmodule Nerves.Runtime.KV do
   @doc """
   Write a collection of key-value pairs to the firmware metadata
   """
-  @spec put(string_map()) :: :ok | {:error, any()}
+  @spec put(string_map()) :: :ok | {:error, atom()}
   def put(kv) when is_map(kv) do
-    safe_call({:put, kv}, {:error, "Nerves.Runtime not running"})
+    safe_call({:put, kv}, {:error, :nerves_runtime_not_running})
   end
 
   @doc """
   Write a key-value pair to the active firmware slot
   """
-  @spec put_active(String.t(), String.t()) :: :ok | {:error, any()}
+  @spec put_active(String.t(), String.t()) :: :ok | {:error, atom()}
   def put_active(key, value) when is_binary(key) and is_binary(value) do
     put_active(%{key => value})
   end
@@ -247,9 +247,9 @@ defmodule Nerves.Runtime.KV do
   @doc """
   Write a collection of key-value pairs to the active firmware slot
   """
-  @spec put_active(string_map()) :: :ok | {:error, any()}
+  @spec put_active(string_map()) :: :ok | {:error, atom()}
   def put_active(kv) when is_map(kv) do
-    safe_call({:put_active, kv}, {:error, "Nerves.Runtime not running"})
+    safe_call({:put_active, kv}, {:error, :nerves_runtime_not_running})
   end
 
   @impl GenServer
@@ -341,7 +341,8 @@ defmodule Nerves.Runtime.KV do
   defp do_put(kv, s) do
     case s.backend.save(kv, s.backend_opts) do
       :ok -> {:ok, %{s | contents: Map.merge(s.contents, kv)}}
-      error -> {error, s}
+      {:error, reason} when is_atom(reason) -> {{:error, reason}, s}
+      other -> raise ArgumentError, "Invalid KV backend save result: #{inspect(other)}"
     end
   end
 

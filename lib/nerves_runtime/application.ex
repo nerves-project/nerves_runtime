@@ -100,7 +100,7 @@ defmodule Nerves.Runtime.Application do
 
           {reason, _non_zero_exit} ->
             Logger.warning("Failed to run sysctl on #{conf_path}: #{inspect(reason)}")
-            {:error, reason}
+            {:error, :sysctl_failed}
         end
       else
         {:error, :not_found}

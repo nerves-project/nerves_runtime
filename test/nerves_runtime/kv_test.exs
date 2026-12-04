@@ -9,6 +9,16 @@ defmodule Nerves.Runtime.KVTest do
 
   alias Nerves.Runtime.KV
 
+  defmodule FailingBackend do
+    @behaviour Nerves.Runtime.KVBackend
+
+    @impl true
+    def load(_options), do: {:ok, %{}}
+
+    @impl true
+    def save(_contents, options), do: {:error, Keyword.fetch!(options, :reason)}
+  end
+
   @moduletag capture_log: true
 
   @kv %{
@@ -112,6 +122,17 @@ defmodule Nerves.Runtime.KVTest do
     assert KV.get_active("active_test_key2") == "active_test_value2"
   end
 
+  @tag kv_options: [kv_backend: {FailingBackend, reason: :write_failed}]
+  test "propagates atom backend errors" do
+    assert {:error, :write_failed} = KV.put("key", "value")
+    assert {:error, :write_failed} = KV.put_active("key", "value")
+  end
+
+  @tag kv_options: [kv_backend: {FailingBackend, reason: "write failed"}]
+  test "rejects non-atom backend errors" do
+    assert inspect(catch_exit(KV.put("key", "value"))) =~ "Invalid KV backend save result"
+  end
+
   test "reload/1" do
     # Check the basics and set the serial number to something else
     assert KV.get("nerves_serial_number") == "123456"
@@ -186,7 +207,7 @@ defmodule Nerves.Runtime.KVTest do
 
     assert KV.reload() == :ok
 
-    assert {:error, "Nerves.Runtime not running"} = KV.put("test_key", "test_value")
-    assert {:error, "Nerves.Runtime not running"} = KV.put_active("test_key", "test_value")
+    assert {:error, :nerves_runtime_not_running} = KV.put("test_key", "test_value")
+    assert {:error, :nerves_runtime_not_running} = KV.put_active("test_key", "test_value")
   end
 end
