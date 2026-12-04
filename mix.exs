@@ -38,13 +38,16 @@ defmodule Nerves.Runtime.MixProject do
   def application do
     [
       env: [
+        # nerves_runtime.ex
         boardid_path: "/usr/bin/boardid",
+        # fwup_ops.ex
         devpath: "/dev/rootdisk0",
         fwup_env: %{},
-        fwup_path: "fwup",
+        fwup_path: "/usr/bin/fwup",
         fwup_timeout: 1000,
-        kv_backend: kv_backend(Mix.target()),
-        ops_fw_path: "/usr/share/fwup/ops.fw"
+        ops_fw_path: "/usr/share/fwup/ops.fw",
+        # kv.ex
+        kv_backend: kv_backend(Mix.target())
       ],
       extra_applications: [:logger],
       mod: {Nerves.Runtime.Application, []}

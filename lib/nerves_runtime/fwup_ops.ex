@@ -30,7 +30,7 @@ defmodule Nerves.Runtime.FwupOps do
   * `:devpath` - The location of the storage device (defaults to `"/dev/rootdisk0"`)
   * `:fwup_env` - Additional environment variables to pass to `fwup`
   * `:fwup_extra_options` - Additional command line options to pass to `fwup` (e.g., `["--unsafe"]`)
-  * `:fwup_path` - The path to the `fwup` utility
+  * `:fwup_path` - The path to the `fwup` utility (defaults to `"/usr/bin/fwup"`)
   * `:fwup_timeout` - Milliseconds to wait for `fwup` to finish (defaults to `1000`)
   * `:ops_fw_path` - The path to the `ops.fw` file (defaults to `"/usr/share/fwup/ops.fw"`)
   * `:reboot` - Call `Nerves.Runtime.reboot/0` after running (defaults to
@@ -159,16 +159,28 @@ defmodule Nerves.Runtime.FwupOps do
   @impl GenServer
   def init(init_args) do
     specified_options =
-      Keyword.take(init_args, [
+      init_args
+      |> Keyword.take([
         :devpath,
         :fwup_env,
         :fwup_extra_options,
         :fwup_path,
-        :fwup_timeout,
-        :ops_fw_path
+        :fwup_timeout
       ])
+      |> Keyword.put(:ops_fw_path, handle_ops_fw_path(init_args[:ops_fw_path]))
 
     {:ok, specified_options}
+  end
+
+  defp handle_ops_fw_path(ops_fw_path) do
+    # The logic here is to try to recover from bad settings and
+    # fall back the old revert.fw if the Nerves system still uses it.
+    cond do
+      is_binary(ops_fw_path) and File.exists?(ops_fw_path) -> ops_fw_path
+      File.exists?(@ops_fw_path) -> @ops_fw_path
+      File.exists?(@old_revert_fw_path) -> @old_revert_fw_path
+      true -> @ops_fw_path
+    end
   end
 
   @impl GenServer
@@ -187,30 +199,29 @@ defmodule Nerves.Runtime.FwupOps do
   end
 
   defp run_fwup(task, opts) do
-    with {:ok, ops_fw} <- ops_fw_path(opts),
-         {:ok, fwup} <- fwup_path(opts) do
-      extra_opts = Keyword.get(opts, :fwup_extra_options, [])
+    extra_opts = Keyword.get(opts, :fwup_extra_options, [])
 
-      params =
-        [
-          "-a",
-          "-i",
-          ops_fw,
-          "-t",
-          task,
-          "-d",
-          opts[:devpath],
-          "-q",
-          "-U",
-          "--enable-trim",
-          "--framing"
-        ] ++ extra_opts
+    params =
+      [
+        "-a",
+        "-i",
+        opts[:ops_fw_path],
+        "-t",
+        task,
+        "-d",
+        opts[:devpath],
+        "-q",
+        "-U",
+        "--enable-trim",
+        "--framing"
+      ] ++ extra_opts
 
-      case System.cmd(fwup, params, env: opts[:fwup_env]) do
-        {results, 0} -> {:ok, results}
-        {result, _} -> output_to_error(result)
-      end
+    case System.cmd(opts[:fwup_path], params, env: opts[:fwup_env]) do
+      {results, 0} -> {:ok, results}
+      {result, _} -> output_to_error(result)
     end
+  catch
+    :error, reason when reason in [:enoent, :eacces] -> {:error, "can't find fwup"}
   end
 
   defp output_to_error(raw_result) do
@@ -221,24 +232,6 @@ defmodule Nerves.Runtime.FwupOps do
 
   defp find_error({:error, _message}), do: true
   defp find_error(_status), do: false
-
-  defp fwup_path(opts) do
-    case System.find_executable(opts[:fwup_path]) do
-      nil -> {:error, "can't find fwup"}
-      path -> {:ok, path}
-    end
-  end
-
-  defp ops_fw_path(opts) do
-    ops_fw_path = opts[:ops_fw_path]
-
-    cond do
-      is_binary(ops_fw_path) and File.exists?(ops_fw_path) -> {:ok, ops_fw_path}
-      File.exists?(@ops_fw_path) -> {:ok, @ops_fw_path}
-      File.exists?(@old_revert_fw_path) -> {:ok, @old_revert_fw_path}
-      true -> {:error, "ops.fw not found in Nerves system (default is #{@ops_fw_path})"}
-    end
-  end
 
   defp deframe(<<length::32, payload::binary-size(length), rest::binary>>, acc) do
     case decode(payload) do

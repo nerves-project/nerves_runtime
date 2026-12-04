@@ -14,7 +14,14 @@ defmodule NervesRuntime.FwupOpsTest do
     _ = File.rm(devpath)
     _ = File.mkdir_p!(Path.dirname(devpath))
 
-    [fwup_options: [devpath: devpath, ops_fw_path: ops_fw_path, reboot: false]]
+    [
+      fwup_options: [
+        devpath: devpath,
+        ops_fw_path: ops_fw_path,
+        fwup_path: System.find_executable("fwup"),
+        reboot: false
+      ]
+    ]
   end
 
   defp read_output(context) do
@@ -53,8 +60,8 @@ defmodule NervesRuntime.FwupOpsTest do
 
     @tag ops_fw: "missing_ops.fw"
     test "missing ops.fw", context do
-      assert {:error, "ops.fw not found in Nerves system (default is /usr/share/fwup/ops.fw)"} =
-               FwupOps.validate(context.fwup_options)
+      assert {:error, reason} = FwupOps.validate(context.fwup_options)
+      assert reason =~ context.fwup_options[:ops_fw_path]
     end
 
     test "missing fwup", context do
@@ -93,6 +100,16 @@ defmodule NervesRuntime.FwupOpsTest do
       assert {:ok, %{active: "b", next: "a"}} = fwup_status(context, "b->a")
       assert {:ok, %{active: "c", next: "c"}} = fwup_status(context, "c")
       assert {:error, "Invalid status"} = fwup_status(context, "xyz")
+    end
+
+    test "absolute paths do not depend on the file server", context do
+      :sys.suspend(:file_server_2)
+
+      try do
+        assert {:ok, %{active: "a", next: "a"}} = fwup_status(context, "a")
+      after
+        :sys.resume(:file_server_2)
+      end
     end
 
     @tag ops_fw: "ops-fail.fw"
