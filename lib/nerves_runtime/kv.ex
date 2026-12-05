@@ -36,6 +36,9 @@ defmodule Nerves.Runtime.KV do
   config :nerves_runtime, kv_backend: {MyKeyValueBackend, options}
   ```
 
+  If determining the active slot times out, reads return cached values and
+  writes return `{:error, :timeout}`. The next request retries the refresh.
+
   ## Examples
 
   Getting all firmware metadata:
@@ -338,6 +341,8 @@ defmodule Nerves.Runtime.KV do
     |> Enum.into(%{})
   end
 
+  defp do_put(_kv, %{invalid?: true} = s), do: {{:error, :timeout}, s}
+
   defp do_put(kv, s) do
     case s.backend.save(kv, s.backend_opts) do
       :ok -> {:ok, %{s | contents: Map.merge(s.contents, kv)}}
@@ -353,12 +358,13 @@ defmodule Nerves.Runtime.KV do
   defp refresh(s) do
     {:ok, contents} = s.backend.load(s.backend_opts)
 
-    %{
-      s
-      | contents: contents,
-        active: refresh_active_slot(contents, s.fwup_options),
-        invalid?: false
-    }
+    case refresh_active_slot(contents, s.fwup_options) do
+      {:ok, active} ->
+        %{s | contents: contents, active: active, invalid?: false}
+
+      {:error, :timeout} ->
+        s
+    end
   rescue
     error ->
       Logger.error(
@@ -375,8 +381,9 @@ defmodule Nerves.Runtime.KV do
 
   defp refresh_active_slot(contents, fwup_options) do
     case FwupOps.status(fwup_options) do
-      {:ok, %{active: active}} -> active
-      {:error, _reason} -> contents["nerves_fw_active"] || "a"
+      {:ok, %{active: active}} -> {:ok, active}
+      {:error, :timeout} = error -> error
+      {:error, _reason} -> {:ok, contents["nerves_fw_active"] || "a"}
     end
   end
 

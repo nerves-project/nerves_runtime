@@ -9,5 +9,6 @@ Mimic.copy(Application)
 Mimic.copy(Nerves.Runtime)
 Mimic.copy(Nerves.Runtime.StartupGuard)
 Mimic.copy(Nerves.Runtime.Heart)
+Mimic.copy(Nerves.Runtime.FwupOps)
 
 ExUnit.start()

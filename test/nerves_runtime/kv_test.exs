@@ -5,8 +5,10 @@
 # SPDX-License-Identifier: Apache-2.0
 defmodule Nerves.Runtime.KVTest do
   use ExUnit.Case, async: false
+  use Mimic
   doctest Nerves.Runtime.KV
 
+  alias Nerves.Runtime.FwupOps
   alias Nerves.Runtime.KV
 
   defmodule FailingBackend do
@@ -169,6 +171,57 @@ defmodule Nerves.Runtime.KVTest do
   @tag kv_options: [kv_backend: Nerves.Runtime.KVBackend.BadBad]
   test "bad configuration reverts to empty" do
     assert KV.get_all() == %{}
+  end
+
+  describe "active slot timeout" do
+    setup do
+      allow(FwupOps, self(), Process.whereis(KV))
+      :ok
+    end
+
+    test "returns empty values before the first successful refresh and retries" do
+      expect(FwupOps, :status, 4, fn _opts -> {:error, :timeout} end)
+      expect(FwupOps, :status, fn _opts -> {:ok, %{active: "a", next: "a"}} end)
+
+      assert KV.get("nerves_serial_number") == nil
+      assert KV.get_active("nerves_fw_version") == nil
+      assert KV.get_all() == %{}
+      assert KV.get_all_active() == %{}
+
+      assert KV.get_all() == @kv
+      assert KV.get_active("nerves_fw_version") == "0.1.0"
+    end
+
+    test "preserves cached contents and active slot until a refresh succeeds" do
+      expect(FwupOps, :status, fn _opts -> {:ok, %{active: "b", next: "b"}} end)
+      expect(FwupOps, :status, 4, fn _opts -> {:error, :timeout} end)
+      expect(FwupOps, :status, fn _opts -> {:ok, %{active: "a", next: "a"}} end)
+
+      assert :ok = KV.put("nerves_serial_number", "cached")
+      cached = KV.get_all()
+      cached_active = KV.get_all_active()
+      assert :ok = KV.reload()
+
+      assert KV.get("nerves_serial_number") == "cached"
+      assert KV.get_active("nerves_fw_version") == "0.1.1"
+      assert KV.get_all() == cached
+      assert KV.get_all_active() == cached_active
+
+      assert KV.get_active("nerves_fw_version") == "0.1.0"
+      assert KV.get("nerves_serial_number") == "123456"
+    end
+
+    @tag kv_options: [kv_backend: {FailingBackend, reason: :write_failed}]
+    test "rejects writes on timeout and retains the backend for retries" do
+      expect(FwupOps, :status, 2, fn _opts -> {:error, :timeout} end)
+      expect(FwupOps, :status, fn _opts -> {:ok, %{active: "a", next: "a"}} end)
+
+      assert {:error, :timeout} = KV.put("key", "value")
+      assert {:error, :timeout} = KV.put_active("key", "value")
+
+      assert {:error, :write_failed} = KV.put("key", "value")
+      assert KV.get_all() == %{}
+    end
   end
 
   describe "active slot from fwup" do
