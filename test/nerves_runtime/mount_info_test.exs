@@ -110,7 +110,7 @@ defmodule Nerves.Runtime.MountInfoTest do
   end
 
   test "get_mounts!/0 reads from /proc/self/mountinfo" do
-    if File.exists?("/proc/self/mountinfo") do
+    if File.exists?("/proc/self/mountinfo", [:raw]) do
       mounts = MountInfo.get_mounts!()
       assert is_list(mounts)
       refute Enum.empty?(mounts)

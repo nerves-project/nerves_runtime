@@ -176,9 +176,9 @@ defmodule Nerves.Runtime.FwupOps do
     # The logic here is to try to recover from bad settings and
     # fall back the old revert.fw if the Nerves system still uses it.
     cond do
-      is_binary(ops_fw_path) and File.exists?(ops_fw_path) -> ops_fw_path
-      File.exists?(@ops_fw_path) -> @ops_fw_path
-      File.exists?(@old_revert_fw_path) -> @old_revert_fw_path
+      is_binary(ops_fw_path) and File.exists?(ops_fw_path, [:raw]) -> ops_fw_path
+      File.exists?(@ops_fw_path, [:raw]) -> @ops_fw_path
+      File.exists?(@old_revert_fw_path, [:raw]) -> @old_revert_fw_path
       true -> @ops_fw_path
     end
   end

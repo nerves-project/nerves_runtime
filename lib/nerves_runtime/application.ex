@@ -74,7 +74,7 @@ defmodule Nerves.Runtime.Application do
     defp try_entropy_generator(name) do
       path = "/usr/sbin/#{name}"
 
-      if File.exists?(path) do
+      if File.exists?(path, [:raw]) do
         args = Application.get_env(:nerves_runtime, String.to_atom("#{name}_args"), [])
         # Launch rngd/haveged. They daemonize themselves so this should return quickly.
         case System.cmd(path, args) do
@@ -93,7 +93,7 @@ defmodule Nerves.Runtime.Application do
     defp try_load_sysctl_conf() do
       conf_path = "/etc/sysctl.conf"
 
-      if File.exists?(conf_path) do
+      if File.exists?(conf_path, [:raw]) do
         case System.cmd("/sbin/sysctl", ["-p", conf_path]) do
           {_, 0} ->
             :ok
