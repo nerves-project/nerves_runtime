@@ -44,7 +44,7 @@ defmodule Nerves.Runtime.MixProject do
         devpath: "/dev/rootdisk0",
         fwup_env: %{},
         fwup_path: "/usr/bin/fwup",
-        fwup_timeout: 1000,
+        fwup_timeout: 4000,
         ops_fw_path: "/usr/share/fwup/ops.fw",
         # kv.ex
         kv_backend: kv_backend(Mix.target())
