@@ -14,6 +14,9 @@ defmodule NervesRuntimeTest do
     _ = File.rm(devpath)
     _ = File.mkdir_p!(Path.dirname(devpath))
 
+    # The default options from mix.exs are not passed to the tests, so all
+    # options need to be replicated here to be faithful to normal running
+    # conditions.
     nerves_runtime_options = [
       kv_backend:
         {Nerves.Runtime.KVBackend.UBootEnv,
