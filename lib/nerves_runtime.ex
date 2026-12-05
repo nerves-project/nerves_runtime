@@ -14,6 +14,7 @@ defmodule Nerves.Runtime do
   alias Nerves.Runtime.KV
   alias Nerves.Runtime.OutputLogger
   alias Nerves.Runtime.Power
+  alias Nerves.Runtime.RawFile
 
   require Logger
 
@@ -278,7 +279,7 @@ defmodule Nerves.Runtime do
   @spec get_expected_started_apps() :: {:ok, [atom()]} | :error
   def get_expected_started_apps() do
     {:ok, [[boot]]} = :init.get_argument(:boot)
-    contents = File.read!("#{boot}.boot")
+    contents = RawFile.read!("#{boot}.boot")
     {:script, _name, instructions} = :erlang.binary_to_term(contents)
 
     apps = for {:apply, {:application, :start_boot, [app | _]}} <- instructions, do: app

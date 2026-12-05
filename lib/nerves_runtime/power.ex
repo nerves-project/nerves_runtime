@@ -34,7 +34,7 @@ defmodule Nerves.Runtime.Power do
   end
 
   def reboot(args) when is_binary(args) do
-    case File.write(@reboot_param_path, args, [:write, :exclusive]) do
+    case File.write(@reboot_param_path, args, [:write, :exclusive, :raw]) do
       :ok ->
         :ok
 
