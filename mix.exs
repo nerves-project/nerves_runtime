@@ -4,7 +4,7 @@
 defmodule Nerves.Runtime.MixProject do
   use Mix.Project
 
-  @version "0.13.13"
+  @version "0.13.14"
   @source_url "https://github.com/nerves-project/nerves_runtime"
 
   def project do

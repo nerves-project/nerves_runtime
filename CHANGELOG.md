@@ -5,6 +5,22 @@
 
 # Changelog
 
+## v0.13.14 - 2026-12-05
+
+This release addresses a number of timeouts getting firmware slot status on slow
+or single core boards during bootup. The timeout had been hardcoded to 1000 ms.
+This release has a number of related fixes and the default timeout is now 4000
+ms.
+
+* Changes
+  * Add `:fwup_timeout` to make the fwup timeout configurable. Since it's 4s
+    now, this should only be needed in exceptional cases.
+  * Make all direct file I/O calls to avoid queuing delays with the OTP file
+    server.
+  * Default the `fwup` path to `/usr/bin/fwup` rather than do a `PATH` search on
+    every call.
+  * Run the `ops.fw` check once rather than each call.
+
 ## v0.13.13 - 2026-06-07
 
 * Changes
