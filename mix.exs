@@ -11,7 +11,7 @@ defmodule Nerves.Runtime.MixProject do
     [
       app: :nerves_runtime,
       version: @version,
-      elixir: "~> 1.13",
+      elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
       description: description(),
       package: package(),
