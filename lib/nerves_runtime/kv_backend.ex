@@ -15,7 +15,7 @@ defmodule Nerves.Runtime.KVBackend do
   be called with the update.
   """
   @callback load(options :: keyword) ::
-              {:ok, contents :: KV.string_map()} | {:error, reason :: any}
+              {:ok, contents :: KV.string_map()} | {:error, reason :: atom()}
 
   @doc """
   Persist the updated KV pairs
@@ -23,5 +23,6 @@ defmodule Nerves.Runtime.KVBackend do
   The KV map contains the KV pairs returned by `c:load/1` with any changes made
   by users of `Nerves.Runtime.KV`.
   """
-  @callback save(contents :: KV.string_map(), options :: keyword) :: :ok | {:error, reason :: any}
+  @callback save(contents :: KV.string_map(), options :: keyword) ::
+              :ok | {:error, reason :: atom()}
 end
