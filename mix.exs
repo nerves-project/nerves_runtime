@@ -70,7 +70,8 @@ defmodule Nerves.Runtime.MixProject do
       {:dialyxir, "~> 1.1", only: :dev, runtime: false},
       {:credo, "~> 1.5", only: :dev, runtime: false},
       {:credo_binary_patterns, "~> 0.2.2", only: :dev, runtime: false},
-      {:mimic, "~> 2.3", only: [:dev, :test]}
+      {:mimic, "~> 2.3", only: [:dev, :test]},
+      {:igniter, "~> 0.9", optional: true, runtime: false}
     ]
   end
 
@@ -111,7 +112,8 @@ defmodule Nerves.Runtime.MixProject do
 
   defp dialyzer() do
     [
-      flags: [:missing_return, :extra_return, :unmatched_returns, :error_handling, :underspecs]
+      flags: [:missing_return, :extra_return, :unmatched_returns, :error_handling, :underspecs],
+      plt_add_apps: [:igniter, :sourceror, :rewrite, :mix]
     ]
   end
 end
