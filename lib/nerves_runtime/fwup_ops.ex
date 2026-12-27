@@ -14,11 +14,23 @@ defmodule Nerves.Runtime.FwupOps do
   image was active.
 
   This is a GenServer to maintain state and serialize firmware slot operations.
+  Operations return atom error reasons:
+
+  * `:fwup_error` - fwup failed; details are logged
+  * `:fwup_not_found` - the fwup executable was not found
+  * `:noproc` - the FwupOps server is not running
+  * `:invalid_status` - fwup did not report a valid status
+  * `:invalid_framing` - fwup returned invalid framed output
+
+  A factory reset may also return an error from `Nerves.Runtime.Heart`.
+  GenServer startup retains its standard OTP error returns.
   """
   use GenServer
 
   alias Nerves.Runtime.Heart
   alias Nerves.Runtime.KV
+
+  require Logger
 
   @old_revert_fw_path "/usr/share/fwup/revert.fw"
   @ops_fw_path "/usr/share/fwup/ops.fw"
@@ -64,7 +76,7 @@ defmodule Nerves.Runtime.FwupOps do
   otherwise).  The revert task switches the active firmware partition to the
   opposite one so that future reboots use the previous firmware.
   """
-  @spec revert(options()) :: :ok | {:error, reason :: any} | no_return()
+  @spec revert(options()) :: :ok | {:error, atom()} | no_return()
   def revert(opts \\ []) do
     reboot? = Keyword.get(opts, :reboot, true)
 
@@ -84,7 +96,7 @@ defmodule Nerves.Runtime.FwupOps do
   Attempts to revert will fail. This is useful if loading a special firmware
   temporarily that shouldn't be used again even accidentally.
   """
-  @spec prevent_revert(options()) :: :ok | {:error, reason :: any}
+  @spec prevent_revert(options()) :: :ok | {:error, atom()}
   def prevent_revert(opts \\ []) do
     with {:ok, _} <- call_run_fwup("prevent-revert", opts) do
       KV.reload()
@@ -100,7 +112,7 @@ defmodule Nerves.Runtime.FwupOps do
 
   Call `Nerves.Runtime.validate_firmware/0` instead.
   """
-  @spec validate(options()) :: :ok | {:error, reason :: any}
+  @spec validate(options()) :: :ok | {:error, atom()}
   def validate(opts \\ []) do
     with {:ok, _} <- call_run_fwup("validate", opts) do
       KV.reload()
@@ -117,7 +129,7 @@ defmodule Nerves.Runtime.FwupOps do
   settings like WiFi SSIDs and passwords. Factory reset devices may not connect
   to the network afterwards.
   """
-  @spec factory_reset(options()) :: :ok | {:error, reason :: any}
+  @spec factory_reset(options()) :: :ok | {:error, atom()}
   def factory_reset(opts \\ []) do
     reboot? = Keyword.get(opts, :reboot, true)
 
@@ -141,11 +153,11 @@ defmodule Nerves.Runtime.FwupOps do
   is expected to print the slot name or two slot names separated by "->".
   """
   @spec status(options()) ::
-          {:ok, %{active: String.t(), next: String.t()}} | {:error, reason :: any}
+          {:ok, %{active: String.t(), next: String.t()}} | {:error, atom()}
   def status(opts \\ []) do
     with {:ok, raw_result} <- call_run_fwup("status", opts),
          {:ok, result} <- deframe(raw_result, []) do
-      Enum.find_value(result, {:error, "Invalid status"}, &find_status/1)
+      Enum.find_value(result, {:error, :invalid_status}, &find_status/1)
     end
   end
 
@@ -194,8 +206,7 @@ defmodule Nerves.Runtime.FwupOps do
 
     GenServer.call(__MODULE__, {:run_fwup, task, options}, timeout)
   catch
-    :exit, {:noproc, _} ->
-      {:error, "FwupOps server not running"}
+    :exit, {:noproc, _} -> {:error, :noproc}
   end
 
   defp run_fwup(task, opts) do
@@ -218,15 +229,34 @@ defmodule Nerves.Runtime.FwupOps do
 
     case System.cmd(opts[:fwup_path], params, env: opts[:fwup_env]) do
       {results, 0} -> {:ok, results}
-      {result, _} -> output_to_error(result)
+      {result, exit_status} -> output_to_error(task, result, exit_status)
     end
   catch
-    :error, reason when reason in [:enoent, :eacces] -> {:error, "can't find fwup"}
+    :error, reason when reason in [:enoent, :eacces] -> {:error, :fwup_not_found}
   end
 
-  defp output_to_error(raw_result) do
-    with {:ok, result} <- deframe(raw_result, []) do
-      Enum.find(result, {:error, "Unknown"}, &find_error/1)
+  defp output_to_error(task, raw_result, exit_status) do
+    case deframe(raw_result, []) do
+      {:ok, result} ->
+        case Enum.find(result, &find_error/1) do
+          {:error, message} ->
+            Logger.error("fwup #{task} failed (exit #{exit_status}): #{message}")
+            {:error, :fwup_error}
+
+          nil ->
+            Logger.error(
+              "fwup #{task} failed (exit #{exit_status}) without an error message: #{inspect(result)}"
+            )
+
+            {:error, :fwup_error}
+        end
+
+      {:error, :invalid_framing} = error ->
+        Logger.error(
+          "fwup #{task} failed (exit #{exit_status}) with invalid output: #{inspect(raw_result)}"
+        )
+
+        error
     end
   end
 
@@ -236,7 +266,7 @@ defmodule Nerves.Runtime.FwupOps do
   defp deframe(<<length::32, payload::binary-size(length), rest::binary>>, acc) do
     case decode(payload) do
       {:ok, result} -> deframe(rest, [result | acc])
-      {:error, _} -> {:error, "Invalid framing"}
+      {:error, _} -> {:error, :invalid_framing}
     end
   end
 
@@ -245,12 +275,12 @@ defmodule Nerves.Runtime.FwupOps do
   end
 
   defp deframe(_, _acc) do
-    {:error, "Invalid framing"}
+    {:error, :invalid_framing}
   end
 
   defp decode(<<"OK", _result::16, _meassage::binary>>), do: {:ok, :ok}
   defp decode(<<"ER", _error_code::16, message::binary>>), do: {:ok, {:error, message}}
   defp decode(<<"WN", _code::16, meassage::binary>>), do: {:ok, {:warning, meassage}}
   defp decode(<<"PR", percent::16>>), do: {:ok, {:progress, percent}}
-  defp decode(_), do: {:error, "Invalid message"}
+  defp decode(_), do: {:error, :invalid_message}
 end
