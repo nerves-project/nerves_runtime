@@ -120,7 +120,7 @@ Key                 | Build Environment Variable   | Example Value    | Descript
 ------------------- | ---------------------------- | ---------------- | -----------
 `nerves_fw_active`  | N/A                          | `"a"`            | If used, this key holds the prefix that identifies the active firmware metadata. In this example, the running firmware is in slot "a" and all keys starting with `"a."` hold information about it.
 `nerves_fw_devpath` | `NERVES_FW_DEVPATH`          | `"/dev/mmcblk0"` | This is the primary storage device for the firmware.
-`nerves_serial_number` | N/A                       | `"12345abc"`     | This is a text serial number. See [Serial numbers](#serial_numbers) for details.
+`nerves_serial_number` | N/A                       | `"12345abc"`     | This is a text serial number. See [Serial numbers](#serial-numbers) for details.
 `nerves_fw_validated` | N/A                        | `0`              | Deprecated. If used, this key indicates whether the active firmware is valid ("1"). Use the firmware slot-specific key instead (i.e. `a.nerves_fw_validated`)
 `nerves_fw_autovalidate` | N/A                     | `1`              | Set to "1" to indicate that firmware updates are valid without any additional checks.  (Only supported on some platforms)
 `upgrade_available` | N/A                          | `0`              | If using the U-Boot bootloader AND U-Boot's `bootcount` feature, then the `upgrade_available` variable is used instead of `nerves_fw_validated` (it has the opposite meaning)
